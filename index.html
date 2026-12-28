@@ -16,10 +16,35 @@
   <div class="rule"></div>
   <button id="help" title="How to build (?)"><i data-lucide="circle-help"></i></button>
   <button id="file" class="secondary" title="Design menu"><i data-lucide="folder-open"></i><span>Designs</span><i data-lucide="chevron-down"></i></button>
+  <button id="maze" class="secondary" title="Generate a tunnel maze"><i data-lucide="waypoints"></i><span>Maze</span></button>
   <button id="random" class="primary" title="Generate a new fort"><i data-lucide="shuffle"></i><span>Randomize</span></button>
 </header>
 <main>
-  <div id="stage"><div id="marks"></div></div>
+  <div id="stage"><div id="marks"></div>
+    <div id="pins" hidden>
+      <div class="end start">IN</div><div class="end exit">OUT</div>
+      <button class="gate a" aria-label="Flip square A" title="Flip square A">A</button>
+      <button class="gate b" aria-label="Flip square B" title="Flip square B">B</button>
+    </div>
+  </div>
+  <aside id="tunnel" class="panel" hidden>
+    <div class="section"><strong>Tunnel maze</strong><span>31 / 31</span></div>
+    <div id="layouts"><button id="hex">Hex + square</button><button id="square">Square</button></div>
+    <div id="plan">
+      <svg id="map" viewBox="-2.95 -2.55 5.9 5.1" role="img" aria-label="Tunnel plan"></svg>
+      <div id="length"></div>
+    </div>
+    <p>Flip a square to change the path through the tunnels.</p>
+    <div id="switches">
+      <button id="flipA" class="a" title="Flip gate A (A)"><i data-lucide="rotate-cw"></i>Flip A</button>
+      <button id="flipB" class="b" title="Flip gate B (B)"><i data-lucide="rotate-cw"></i>Flip B</button>
+    </div>
+    <div id="layers">
+      <button id="roof"><i data-lucide="house"></i><span>Show roof</span></button>
+      <button id="route"><i data-lucide="route"></i><span>Hide path</span></button>
+      <button id="convert"><i data-lucide="pencil"></i>Edit panels</button>
+    </div>
+  </aside>
   <div id="axes"><i></i><i></i><i></i><button title="Side view">X</button><button title="Top view">Y</button><button title="Front view">Z</button></div>
   <aside class="panel" id="library">
     <div class="section"><strong>Panels</strong><span id="count"></span></div>
@@ -85,6 +110,8 @@
   <button class="dismiss" title="Close"><i data-lucide="x"></i></button>
   <h2>Build your fort</h2>
   <p>Start with the cabin or choose <b>Designs → New design</b> for an empty floor. Your latest design saves on this device.</p>
+  <h3>Use all 31 panels</h3>
+  <p>Randomize builds a complete fort. Choose Maze to generate tunnels, then use Randomize for more mazes. Lift the roof and flip A or B. A square swings 60° in the hex section or 90° in the square layout. Lower the roof to hide the new route. Switching layouts generates another maze. Edit panels turns the maze into a free build. Undo restores its switches.</p>
   <h3>Place a panel</h3>
   <p>Pick a shape, then tap a <b>+</b> to snap it in place. You can also drag a shape onto a joint. The first panel sits on the floor. Long edges have two independent 50 cm spans.</p>
   <h3>Fold, fit and recolor</h3>

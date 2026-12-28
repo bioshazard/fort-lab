@@ -84,6 +84,69 @@ export function stage(el){
   const line=new T.Mesh(new T.CylinderGeometry(.013,.013,1,10),new T.MeshBasicMaterial({color:0xff5c25,depthTest:false}))
   line.visible=false;line.renderOrder=10;scene.add(line)
   const marks=document.querySelector('#marks')
+  const pins=document.querySelector('#pins')
+  const dots=new T.InstancedMesh(new T.SphereGeometry(.043,10,6),
+    new T.MeshBasicMaterial({color:0x008f83}),240)
+  dots.frustumCulled=false;dots.visible=false;scene.add(dots)
+  const lift=new T.Group()
+  scene.add(lift)
+  let tunnel=null,swing=null,roofMotion=null
+  function animateRoof(tiles,lowering){
+    if(matchMedia('(prefers-reduced-motion:reduce)').matches)return
+    const materials=new Map()
+    for(const part of tiles){
+      const m=model(part)
+      for(const child of m.children){
+        if(!materials.has(child.material)){
+          const mat=child.material.clone()
+          mat.transparent=true
+          materials.set(child.material,mat)
+        }
+        child.castShadow=false
+        child.material=materials.get(child.material)
+      }
+      lift.add(m)
+    }
+    if(lowering)objects.children.slice(tunnel.roofIndex).forEach(m=>m.visible=false)
+    roofMotion={start:performance.now(),lowering,materials}
+    refresh()
+  }
+  function clearLift(){
+    if(!roofMotion)return
+    for(const material of roofMotion.materials.values())material.dispose()
+    lift.clear()
+    objects.children.forEach(m=>m.visible=true)
+    roofMotion=null
+  }
+  function displayMaze(map,showPath,covered){
+    clearLift();tunnel=map;swing=null
+    pins.hidden=!map||covered
+    dots.visible=!!map&&showPath
+    if(map){
+      const route=map.route
+      const [entrance,exit]=map.ends
+      const path=[entrance,...route,exit]
+      let n=0
+      for(let i=1;i<path.length;i++){
+        const steps=Math.round(path[i-1].distanceTo(path[i])*8)
+        for(let j=0;j<steps;j++){
+        const p=path[i-1].clone().lerp(path[i],j/steps)
+        dots.setMatrixAt(n++,new T.Matrix4().makeTranslation(p.x,.035,p.z))
+        }
+      }
+      dots.count=n;dots.instanceMatrix.needsUpdate=true
+    }
+    refresh()
+  }
+  function animateGate(i,from){
+    if(!tunnel||matchMedia('(prefers-reduced-motion:reduce)').matches)return
+    const {index,at,center}=tunnel.gates[i]
+    const axis=at.clone().setY(.5)
+    const old=geometry(from).p.clone().sub(axis),next=center.clone().sub(axis)
+    const angle=Math.atan2(next.clone().cross(old).y,next.dot(old))
+    swing={index,axis,angle,start:performance.now()}
+    refresh()
+  }
   let ghost,parts=[],ambient=[],focus=-1,hover=-1,dirty=true,edges=[]
   const refresh=()=>{dirty=true}
   controls.addEventListener('change',refresh)
@@ -141,6 +204,14 @@ export function stage(el){
       a.hidden=hits.length&&hits[0].point.distanceTo(a.pos)>.075
       a.node.hidden=!!a.hidden
     }
+    if(!pins.hidden){
+      const points=[...tunnel.ends,...tunnel.gates.map(g=>objects.children[g.index].position.clone().setY(1.11))]
+      points.forEach((pt,i)=>{
+        const {x,y}=project(pt)
+        pins.children[i].style.left=x+'px'
+        pins.children[i].style.top=y+'px'
+      })
+    }
     const q=camera.quaternion.clone().invert()
     for(const [i,u] of [x,y,z].entries()){
       const d=u.clone().applyQuaternion(q),node=document.querySelectorAll('#axes button')[i]
@@ -184,17 +255,36 @@ export function stage(el){
     Object.assign(camera,{left:-w/2,right:w/2,top:h/2,bottom:-h/2})
     fit()
   }
-  const home=()=>fit(v(.81,.5,1))
+  const home=()=>fit(tunnel?v(.29,2.5,1):v(.81,.5,1))
   camera.position.set(.81,.5,1)
   new ResizeObserver(resize).observe(el)
   function draw(){
     requestAnimationFrame(draw)
     if(!dirty)return
     dirty=false
+    if(swing){
+      const {index,start,angle,axis}=swing
+      const t=Math.min(1,(performance.now()-start)/360)
+      const rotation=new T.Quaternion().setFromAxisAngle(y,angle*(1-t*t*(3-2*t)))
+      const m=objects.children[index]
+      m.quaternion.fromArray(parts[index].q).premultiply(rotation)
+      m.position.fromArray(parts[index].p).sub(axis).applyQuaternion(rotation).add(axis)
+      dirty=t<1
+      if(!dirty)swing=null
+    }
+    if(roofMotion){
+      const {start,lowering,materials}=roofMotion
+      const t=Math.min(1,(performance.now()-start)/400)
+      const f=lowering?1-t:t
+      lift.position.y=f*f*1.8
+      for(const mat of materials.values())mat.opacity=1-f*f
+      if(t===1)clearLift()
+      else dirty=true
+    }
     renderer.render(scene,camera);updateOverlay()
   }
   resize();draw()
-  return {canvas,controls,renderParts,preview,highlight,mark,hinge,pick,fit,home,
+  return {canvas,controls,displayMaze,animateRoof,animateGate,renderParts,preview,highlight,mark,hinge,pick,fit,home,
     grid(){ground.visible=!ground.visible;refresh();return ground.visible},
     zoom(f){camera.zoom=T.MathUtils.clamp(camera.zoom*f,8,1600);camera.updateProjectionMatrix();refresh()}}
 }

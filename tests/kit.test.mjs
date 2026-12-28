@@ -74,6 +74,7 @@ test('all layouts are deterministic, connected, grounded and inventory-safe',()=
     const {parts,name}=i?solve(i):{parts:starter(),name:'Starter'}
     names.add(name.split(' ').at(-1))
     assert(validate(parts))
+    if(i)assert.equal(parts.length,31)
     assert(connected(parts))
     assert(parts.every(p=>valid(p,parts)))
     assert(parts.some(p=>geometry(p).points.some(t=>Math.abs(t.y)<1e-8)))

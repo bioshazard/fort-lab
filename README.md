@@ -1,8 +1,17 @@
 # Fort Lab
 
-[Open the builder](https://bios.dev/fort-lab/) · [Offline HTML](https://github.com/bioshazard/fort-lab/releases/download/v0.1.0/fort-lab.html)
+[Open the builder](https://bios.dev/fort-lab/) · [New tunnel maze](https://bios.dev/fort-lab/#maze) · [Offline HTML](https://github.com/bioshazard/fort-lab/releases/download/v0.2.0/fort-lab.html)
 
 An independent Three.js construction sandbox sized for one Superspace Family Bundle. Try the starter cabin, randomize a new design or start with an empty floor under **Designs**. All six shapes share their geometry across nine trim colors.
+
+## Tunnel mazes
+
+Use **Maze** to build a tunnel with the full set. **Randomize** keeps the selected layout. **Forts** returns to full-kit fort generation. All of these changes support Undo.
+
+- **Hex + square** combines a square grid with an elongated hexagonal section. Four trapezoids and six triangles tile its flat roof. Use **Lift roof**, tap a colored square or press A or B, then **Lower roof** for the next run. The two squares pivot 60° on fixed vertical edges in the hex section.
+- **Square** uses a 4 × 4 grid, two 90° gates and a raised corner roof. It opens with the roof lifted.
+- The floor plan and dotted route follow the current walls. **Hide path** conceals the solution. The length is an estimate along cell centers between the openings.
+- Each gate setting keeps one path between the entrance and exit. All four settings give distinct routes. Saving or sharing a maze preserves its layout, seed and gate settings. **Edit panels** converts the full design to ordinary editable panels.
 
 ## Build
 
@@ -22,7 +31,7 @@ One scene unit is 500 mm. The equilateral triangle and the symmetric trapezoid h
 
 Local frames align the two unit spans and a quaternion folds the new panel about their common axis. The alignment search compares vertices with equal axial coordinates and radii about that hinge, then tests the resulting angles for additional coincident spans. A separating-axis test on thin convex panels rejects intersecting final poses, treating openings as solid and allowing seam clearance. It does not check the entire swept motion.
 
-**Randomize** grows a footprint or chooses a pitched-roof plan, then uses seeded backtracking to cover the perimeter with vertical and horizontal panels under the stock limits. The solver requires a window and a doorway, checks for collisions and verifies that the joint graph is connected. It can leave spare panels. Generated JSON includes the seed.
+**Randomize** uses all 31 panels. The fort solver chooses a cabin, tower or clubhouse, reserves roof and floor panels, and fits the remaining pieces to the walls by backtracking. The maze solvers carve spanning trees, search for pairs of pivots and check the four resulting routes, panel collisions and edge connections. Search has a fixed budget and a known valid fallback seed. Route checks describe the idealized digital layout. They do not establish clearance for a person or certify physical builds.
 
 ## Development
 

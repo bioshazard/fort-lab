@@ -1,4 +1,5 @@
-import {panel,kit,colors,valid,basis,x,y,z,v,h,connected} from './kit.js'
+import {Quaternion} from "three"
+import {panel,kit,colors,valid,basis,x,y,z,v,h,validate,connected} from './kit.js'
 
 const neg=a=>a.clone().negate()
 const face=(k,c,p,u=x,w=y)=>panel(k,c,p,basis(u,w))
@@ -39,81 +40,129 @@ function random(seed){
   return ()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/2**32)
 }
 const directions=[z,x,neg(z),neg(x)]
-const cell=p=>p.toArray().join(',')
-const wall=(p,u)=>({p,u})
 function spire(center,color){
   return directions.map(d=>face('triangle',color,slide(center,d,1/3).addScaledVector(y,Math.SQRT2/6),
     y.clone().cross(d),v(0,Math.sqrt(2/3),0).addScaledVector(d,-1/Math.sqrt(3))))
 }
 
-// Grow a connected floor plan, then solve the exposed wall cells as an
-// exact cover. Vertical and horizontal dominoes share the rectangle budget.
-export function solve(seed){
-  const rng=random(seed),pick=a=>a[Math.floor(rng()*a.length)]
+// Four equal trapezoids narrow a two-by-two room to a square at the peak.
+// Each slant has a half-unit horizontal run and a sqrt(1/2) rise.
+export function hip(center,c){
+  return directions.map(d=>face('trapezoid',c,slide(center,d,.75).addScaledVector(y,Math.SQRT2/4),
+    y.clone().cross(d),v(0,Math.sqrt(2/3),0).addScaledVector(d,-1/Math.sqrt(3))))
+}
+
+export function choices(seed){
+  const rng=random(Math.imul(seed,0x9e3779b1))
+  const pick=a=>a[Math.floor(rng()*a.length)]
   function shuffle(a){
     const out=[...a]
     for(let i=out.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[out[i],out[j]]=[out[j],out[i]]}
     return out
   }
-  for(let attempt=0;attempt<150;attempt++){
-    const [c,r]=shuffle(Object.keys(colors)),roof=pick(['gable','tower','terrace'])
-    const w=pick([1,2]),d=pick([1,2,3])
-    const rooms=[]
-    for(let i=0;i<w;i++)for(let j=0;j<d;j++)rooms.push(v(i+.5-w/2,0,j+.5-d/2))
-    if(roof!=='gable'){
-      const target=pick([3,4,5,6])
-      while(rooms.length<target){
-        const candidates=rooms.flatMap(p=>directions.map(n=>p.clone().add(n)))
-        rooms.push(pick(candidates.filter(t=>!rooms.some(p=>p.equals(t)))))
+  return {pick,shuffle}
+}
+
+// Enumerate the exposed unit faces, leaving openings between neighboring rooms.
+function walls(rooms){
+  const cells=[]
+  for(const {p,height} of rooms)for(const n of directions){
+    const adjacent=rooms.find(t=>t.p.equals(p.clone().add(n)))
+    // Leave the clerestory open where a lower roof meets the tall wing.
+    if(adjacent)continue
+    for(let j=0;j<height;j++){
+      cells.push({p:slide(slide(p,n,.5),y,j+.5),u:y.clone().cross(n)})
+    }
+  }
+  return cells
+}
+
+// Solve the remaining area as an exact matching of long and short pieces.
+// Doors must be upright and windows take single upper cells where possible.
+function cover(cells,parts,c,shuffle){
+  const left=k=>kit[k].count-parts.filter(p=>p.k===k).length
+  const pairs=[]
+  for(const [i,a] of cells.entries())for(const b of cells.slice(i+1)){
+    if(!a.u.equals(b.u)||a.p.distanceToSquared(b.p)!==1)continue
+    const upright=a.p.y!==b.p.y
+    if(upright||Math.abs(a.p.clone().sub(b.p).dot(a.u))===1)pairs.push({a,b,upright})
+  }
+  const options=shuffle(pairs),taken=new Set()
+  const long=['door','door',...Array(left('rectangle')).fill('rectangle')]
+  if(cells.length!==2*long.length+left('square')+left('window'))return false
+  function search(i,start){
+    const k=long[i]
+    if(!k){
+      const short=shuffle(cells.filter(a=>!taken.has(a))).sort((a,b)=>b.p.y-a.p.y)
+      short.forEach(({p,u},j)=>parts.push(face(j<2?'window':'square',c,p,u)))
+      return true
+    }
+    for(let j=start;j<options.length;j++){
+      const {a,b,upright:vertical}=options[j]
+      if(taken.has(a)||taken.has(b)||(k==='door'&&!vertical))continue
+      taken.add(a);taken.add(b)
+      parts.push((vertical?upright:face)(k,c,a.p.clone().lerp(b.p,.5),a.u))
+      if(search(i+1,k===long[i+1]?j+1:0))return true
+      parts.pop();taken.delete(a);taken.delete(b)
+    }
+    return false
+  }
+  return search(0,0)
+}
+
+export function solve(seed){
+  const {pick,shuffle}=choices(seed)
+  const style=pick(['Cabin','Tower','Clubhouse'])
+  for(let attempt=0;attempt<32;attempt++){
+    const [c,r]=shuffle(Object.keys(colors))
+    const level=style==='Clubhouse'?1:2
+    const rooms=[-.5,.5].flatMap(i=>[-.5,.5].map(j=>({p:v(i,0,j),height:level})))
+    const side=pick([-1,1]),parts=[]
+    if(style==='Cabin'){
+      const turret=v(1.5*side,0,pick([-.5,.5]))
+      rooms.push({p:turret,height:2})
+      parts.push(...gable(2,2,r),...spire(slide(turret,y,2),r))
+      for(const end of [-1,1]){
+        const slope=v(0,-.5,h*end)
+        parts.push(face('trapezoid',c,slide(v(0,2,end),slope,h/2),x,slope))
+      }
+    }else{
+      parts.push(...spire(v(0,level+Math.SQRT1_2,0),r),...hip(v(0,level,0),r))
+      const length=level===1?3:pick([2,3])
+      const parallel=level===2&&(length===3||pick([true,false]))
+      const offset=pick([-1,1])*.5
+      const center=parallel?v(1.5*side,0,length===3?offset:0):v(side*(1+length/2),0,offset)
+      const along=parallel?z:x
+      for(let i=0;i<length;i++)rooms.push({p:slide(center,along,i+.5-length/2),height:2})
+      for(const p of gable(1,length,r)){
+        const relative=v(...p.p),axis=parallel?0:Math.PI/2
+        const rotation=basis(z.clone().negate(),y)
+        parts.push(panel(p.k,p.c,relative.applyAxisAngle(y,axis).add(center),
+          parallel?new Quaternion(...p.q):rotation.multiply(new Quaternion(...p.q))))
       }
     }
-    const bounds=rooms.reduce((a,p)=>a.add(p),v()).divideScalar(rooms.length)
-    const occupied=new Set(rooms.map(cell)),walls=[]
-    const parts=roof==='gable'?gable(w,d,r):[]
-    const peak=pick(rooms)
-    for(const p of rooms){
-      for(const n of directions){
-        if(occupied.has(cell(p.clone().add(n))))continue
-        const u=y.clone().cross(n)
-        for(const j of [.5,1.5])walls.push(wall(slide(slide(p,n,.5),y,j),u))
+    const cells=walls(rooms)
+    // Where a compact footprint uses less wall area, tile its interior floor.
+    const area=parts.reduce((a,p)=>a+({square:1,rectangle:2}[p.k]??0),0)
+    const floorCount=30-cells.length-area
+    if(floorCount<0||floorCount>rooms.length)continue
+    const tiles=shuffle(rooms).slice(0,floorCount)
+    while(tiles.length){
+      const {p}=tiles.pop()
+      const j=tiles.findIndex(t=>t.p.distanceToSquared(p)===1)
+      if(j<0)parts.push(floor('square',c,p))
+      else{
+        const [other]=tiles.splice(j,1)
+        const u=other.p.clone().sub(p)
+        parts.push(face('rectangle',c,p.clone().lerp(other.p,.5),u,y.clone().cross(u)))
       }
-      if(roof==='gable')continue
-      const center=slide(p,y,2)
-      if(roof==='tower'&&p===peak)parts.push(...spire(center,r))
-      else parts.push(floor('square',r,center))
     }
-    const counts=Object.fromEntries(Object.entries(kit).map(([k,t])=>[k,t.count]))
-    for(const p of parts)counts[p.k]--
-    let budget=900
-    const cover=cells=>{
-      if(--budget<0||cells.length>counts.square+counts.window+2*(counts.door+counts.rectangle))return false
-      if(!cells.length)return counts.door<2&&counts.window<2
-      const [a,...rest]=cells
-      const candidates=[]
-      for(const b of rest){
-        if(!a.u.equals(b.u)||a.p.distanceToSquared(b.p)!==1)continue
-        const center=a.p.clone().lerp(b.p,.5)
-        if(a.p.y!==b.p.y){
-          candidates.push([upright('door',c,center,a.u),b],[upright('rectangle',c,center,a.u),b])
-        }else if(Math.abs(a.p.clone().sub(b.p).dot(a.u))===1){
-          candidates.push([face('rectangle',c,center,a.u),b])
-        }
-      }
-      if(a.p.y>1)candidates.push([face('window',c,a.p,a.u)])
-      candidates.push([face('square',c,a.p,a.u)])
-      for(const [piece,b] of shuffle(candidates)){
-        if(!counts[piece.k])continue
-        parts.push(piece);counts[piece.k]--
-        if(cover(rest.filter(t=>t!==b)))return true
-        counts[piece.k]++;parts.pop()
-      }
-      return false
-    }
-    if(!cover(shuffle(walls)))continue
-    if(!parts.every(p=>valid(p,parts))||!connected(parts))continue
-    const name=pick(['Clover','Willow','Pine','Sunset','Driftwood','Moonlight','Maple','Juniper'])
-    return {name:name+' '+({gable:'Cabin',tower:'Tower',terrace:'Clubhouse'})[roof],seed,
+    if(!cover(cells,parts,c,shuffle))continue
+    if(!validate(parts)||parts.length!==31||!parts.every(p=>valid(p,parts))||!connected(parts))continue
+    const bounds=rooms.reduce((a,t)=>a.add(t.p),v()).divideScalar(rooms.length)
+    return {name:pick(['Clover','Willow','Pine','Sunset','Driftwood','Moonlight','Maple','Juniper'])+' '+style,seed,
       parts:parts.map(p=>({...p,p:v(...p.p).sub(bounds).toArray()}))}
   }
-  throw Error('No solution within search budget')
+  if(seed===1)throw Error('Invalid fallback layout')
+  return {...solve(1),seed}
 }

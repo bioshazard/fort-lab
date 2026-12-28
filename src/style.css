@@ -150,3 +150,65 @@ form div{justify-content:end}
   #dock{bottom:10px}
   #dock,#detail,#notice{left:calc(50% + 74px)}
 }
+
+#maze.active{background:#e9f7f6;border-color:#c3e6e2;color:#047f7a}
+#menu{right:265px}
+#tunnel{width:var(--left);left:22px;top:24px;padding:17px;max-height:calc(100% - 78px);overflow:auto}
+#tunnel .section span{font-size:12px;font-weight:800;background:#e5f6f5;padding:4px 9px;border-radius:10px;color:#087f7c}
+#plan{background:#f3f6f7;border-radius:12px;padding:6px 2px 10px;text-align:center}
+#map{display:block;width:100%}
+#length{font-size:12px;color:#50617a;font-weight:800}
+#tunnel p{font-size:13px;color:#56687a;margin:14px 0}
+#switches,#layers{display:flex;gap:8px}
+#switches button{flex:1;font-size:14px;color:#fff;background:var(--gate);gap:5px}
+.a{--gate:#ec5724}
+.b{--gate:#008d88}
+#switches button:hover,.gate:hover:not(:disabled){background:var(--gate);filter:brightness(1.1)}
+#layers{flex-direction:column;margin-top:14px;border-top:1px solid var(--line);padding-top:10px;gap:3px}
+#layers button{justify-content:start;color:#405168;font-size:13px}
+#layers .lucide{width:17px}
+#pins{position:absolute;inset:0;pointer-events:none}
+#pins>*{position:absolute;transform:translate(-50%,-50%);border:2px solid white;color:white;box-shadow:0 2px 5px #12263945;font-weight:900}
+#pins .gate{pointer-events:auto;width:32px;height:32px;min-width:0;border-radius:50%;background:var(--gate);transition:none}
+#pins .end{background:#24344a;border-radius:9px;padding:2px 8px;font-size:11px;letter-spacing:.5px}
+#pins .start{background:#008d88}
+main:has(#tunnel:not([hidden])) #dock :is(label,.rule:nth-child(5)){display:none}
+@media(max-width:1000px){#name{max-width:15vw}}
+@media(max-width:940px){#menu{right:142px}}
+@media(max-width:760px){
+  #menu{right:10px}
+  header .secondary,header .primary{margin-left:2px;padding:0 7px}
+  #tunnel{inset:auto 10px 10px;width:auto;padding:10px 12px;display:grid;grid-template-columns:108px 1fr;gap:5px 12px}
+  #tunnel .section{margin:0;grid-column:2}
+  #tunnel p{display:none}
+  #plan{grid-column:1;grid-row:1/4;padding:2px 4px}
+  #length{font-size:10px}
+  #layers{margin:0;padding:0;border:0;display:grid;grid-template-columns:1fr 1fr}
+  #layers button{gap:3px;justify-content:center;height:29px;font-size:11px;padding:0 3px}
+  #convert{grid-column:span 2}
+  #switches button{font-size:12px;height:35px}
+  #pins .gate{width:27px;height:27px;font-size:12px}
+}
+@media(max-width:365px){
+  #help{display:none}
+  #tunnel{grid-template-columns:90px 1fr}
+  #layers svg.lucide{display:none}
+}
+@media(max-height:550px) and (max-width:760px){
+  #tunnel{display:block;width:196px;top:8px;max-height:calc(100% - 16px)}
+  #plan{padding:0 22px 4px;margin-bottom:6px}
+}
+#layouts{display:flex;gap:2px;background:#eef2f4;padding:3px;border-radius:10px;margin-bottom:10px}
+#layouts button{height:30px;font-size:12px;flex:1 0 auto;padding:0 6px;border-radius:8px;color:#58687b}
+#layouts [aria-pressed=true]{background:white;color:#087f7c;box-shadow:0 1px 4px #24344a22}
+#roof{background:#e9f7f6;color:#067b75!important}
+@media(max-width:760px) and (min-height:551px){
+  #tunnel{gap:3px 10px}
+  #plan{grid-row:1/5;align-self:center}
+  #layouts{margin:0;padding:2px}
+  #layouts button{height:23px;font-size:11px}
+  #layers button{height:25px}
+  #tunnel .section{margin:0}
+  main:has(#tunnel:not([hidden])) #dock{bottom:193px}
+  main:has(#tunnel:not([hidden])) #camera{bottom:193px}
+}
