@@ -17,6 +17,7 @@
   <button id="help" title="How to build (?)"><i data-lucide="circle-help"></i></button>
   <button id="file" class="secondary" title="Design menu"><i data-lucide="folder-open"></i><span>Designs</span><i data-lucide="chevron-down"></i></button>
   <button id="maze" class="secondary" title="Generate a tunnel maze"><i data-lucide="waypoints"></i><span>Maze</span></button>
+  <button id="optimize" class="secondary" title="Optimize a maze" aria-label="Optimize a maze"><i data-lucide="sliders-horizontal"></i><span>Optimize</span></button>
   <button id="random" class="primary" title="Generate a new fort"><i data-lucide="shuffle"></i><span>Randomize</span></button>
 </header>
 <main>
@@ -27,6 +28,14 @@
       <button class="gate b" aria-label="Flip square B" title="Flip square B">B</button>
     </div>
   </div>
+  <aside id="results" class="panel" hidden>
+    <div class="section"><strong>Searching</strong><span class="pulse"></span></div>
+    <div id="priority"></div>
+    <p id="progress" role="status">Growing the first layout…</p>
+    <div id="liveStats"></div>
+    <p class="sub">The preview updates when a better fit is found. Flip the gates to try it.</p>
+    <div class="resultActions"><button class="primary" id="keep" disabled>Keep best</button><button id="discard">Cancel</button></div>
+  </aside>
   <aside id="tunnel" class="panel" hidden>
     <div class="section"><strong>Tunnel maze</strong><span>31 / 31</span></div>
     <div id="layouts"><button id="hex">Hex + square</button><button id="square">Square</button></div>
@@ -34,7 +43,8 @@
       <svg id="map" viewBox="-2.95 -2.55 5.9 5.1" role="img" aria-label="Tunnel plan"></svg>
       <div id="length"></div>
     </div>
-    <p>Flip a square to change the path through the tunnels.</p>
+    <button id="analysis" hidden></button>
+    <p id="flipHint">Flip a square to change the path through the tunnels.</p>
     <div id="switches">
       <button id="flipA" class="a" title="Flip gate A (A)"><i data-lucide="rotate-cw"></i>Flip A</button>
       <button id="flipB" class="b" title="Flip gate B (B)"><i data-lucide="rotate-cw"></i>Flip B</button>
@@ -92,12 +102,32 @@
 <div id="menu" class="panel" hidden>
   <button id="new"><i data-lucide="file-plus-2"></i>New design</button>
   <button id="restore"><i data-lucide="house"></i>Starter cabin</button>
+  <button id="switchback"><i data-lucide="waypoints"></i>Switchback</button>
+  <button id="longway"><i data-lucide="route"></i>The Long Way</button>
   <button id="save"><i data-lucide="download"></i>Save design</button>
   <button id="open"><i data-lucide="folder-open"></i>Open design</button>
   <button id="share"><i data-lucide="link"></i>Copy share link</button>
   <button id="title"><i data-lucide="pencil"></i>Rename</button>
 </div>
 <input type="file" id="upload" accept=".json" hidden>
+<dialog id="settings">
+  <button class="dismiss" title="Close"><i data-lucide="x"></i></button>
+  <h2>Optimize a maze</h2>
+  <p>Grow new shapes with all 31 panels. Every gate setting must lead to a different route through the maze.</p>
+  <div id="presets"></div>
+  <div id="goal"></div>
+  <div id="weights"></div>
+  <label id="resumeLabel"><input type="checkbox" id="resume" checked>Start with my current best</label>
+  <button class="primary" id="startSearch"><i data-lucide="play"></i>Start search</button>
+  <footer>Higher weights give a goal more influence. Length favors the shortest gate setting. Coverage estimates opaque roof area. Keep the best result whenever you like.</footer>
+</dialog>
+<dialog id="report">
+  <button class="dismiss" title="Close"><i data-lucide="x"></i></button>
+  <h2>Maze results</h2><div id="finalStats"></div>
+  <p>Choose a gate setting to try its route.</p>
+  <div id="configurations"></div>
+  <footer>Letters indicate flipped squares. Length follows the passage centers. Measurements and coverage are geometric estimates.</footer>
+</dialog>
 <dialog id="check">
   <button class="dismiss" title="Close"><i data-lucide="x"></i></button>
   <h2>Connection check</h2>
@@ -112,6 +142,8 @@
   <p>Start with the cabin or choose <b>Designs → New design</b> for an empty floor. Your latest design saves on this device.</p>
   <h3>Use all 31 panels</h3>
   <p>Randomize builds a complete fort. Choose Maze to generate tunnels, then use Randomize for more mazes. Lift the roof and flip A or B. A square swings 60° in the hex section or 90° in the square layout. Lower the roof to hide the new route. Switching layouts generates another maze. Edit panels turns the maze into a free build. Undo restores its switches.</p>
+  <h3>Search for a maze</h3>
+  <p>Choose Optimize for a free-form layout. Pick a goal or change the weights. Keep best stops the search. The route summary opens a list of gate settings. Use A–D to flip individual gates. Randomize runs a new search with your last weights.</p>
   <h3>Place a panel</h3>
   <p>Pick a shape, then tap a <b>+</b> to snap it in place. You can also drag a shape onto a joint. The first panel sits on the floor. Long edges have two independent 50 cm spans.</p>
   <h3>Fold, fit and recolor</h3>

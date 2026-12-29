@@ -1,10 +1,21 @@
 # Fort Lab
 
-[Open the builder](https://bios.dev/fort-lab/) · [New tunnel maze](https://bios.dev/fort-lab/#maze) · [Offline HTML](https://github.com/bioshazard/fort-lab/releases/download/v0.2.0/fort-lab.html)
+[Open the builder](https://bios.dev/fort-lab/) · [Optimize a maze](https://bios.dev/fort-lab/#optimize) · [New tunnel maze](https://bios.dev/fort-lab/#maze) · [Offline HTML](https://github.com/bioshazard/fort-lab/releases/download/v0.3.0/fort-lab.html)
 
 An independent Three.js construction sandbox sized for one Superspace Family Bundle. Try the starter cabin, randomize a new design or start with an empty floor under **Designs**. All six shapes share their geometry across nine trim colors.
 
-## Tunnel mazes
+## Maze optimizer
+
+[Open Optimize](https://bios.dev/fort-lab/#optimize) and pick a goal. **Endurance** gives priority to the shortest route across all gate settings. **Shapeshifter** rewards gates that change more of the route. **Labyrinth** favors dead ends, **Blackout** favors opaque roof coverage and **Balanced** mixes the goals. Adjust the five sliders to set your own priorities, including how compact the footprint should be.
+
+Choose **Start search**. The background search keeps running until you choose **Keep best** or **Cancel**. Try the gates in the preview, then keep a design and tap the route summary to compare every setting. Lift the roof and flip individual squares with A–D. Save or share the result to replay the same layout, or run Optimize again with **Start with my current best** checked.
+
+- [Switchback](https://bios.dev/fort-lab/#switchback) has three gates and eight routes of about 5.1–7.8 m.
+- [The Long Way](https://bios.dev/fort-lab/#longway) has one gate and two routes of about 7.6 and 8.7 m.
+
+The solver grows a single level by joining square, triangle and trapezoid regions at open 500 mm spans. It keeps several partial footprints at a time and can reuse and recombine successful growth sequences. It carves passages, fits walls and roofs from the 31 panels, and searches for up to four independent square gates. Every accepted design has a connected passage tree and a distinct entrance-to-exit route in **every** gate setting. The search is heuristic and does not prove global optimality. Length follows cell centers, and coverage estimates the opaque area overhead.
+
+## Quick tunnel mazes
 
 Use **Maze** to build a tunnel with the full set. **Randomize** keeps the selected layout. **Forts** returns to full-kit fort generation. All of these changes support Undo.
 
@@ -31,7 +42,7 @@ One scene unit is 500 mm. The equilateral triangle and the symmetric trapezoid h
 
 Local frames align the two unit spans and a quaternion folds the new panel about their common axis. The alignment search compares vertices with equal axial coordinates and radii about that hinge, then tests the resulting angles for additional coincident spans. A separating-axis test on thin convex panels rejects intersecting final poses, treating openings as solid and allowing seam clearance. It does not check the entire swept motion.
 
-**Randomize** uses all 31 panels. The fort solver chooses a cabin, tower or clubhouse, reserves roof and floor panels, and fits the remaining pieces to the walls by backtracking. The maze solvers carve spanning trees, search for pairs of pivots and check the four resulting routes, panel collisions and edge connections. Search has a fixed budget and a known valid fallback seed. Route checks describe the idealized digital layout. They do not establish clearance for a person or certify physical builds.
+**Randomize** uses all 31 panels. The fort solver chooses a cabin, tower or clubhouse, reserves roof and floor panels, and fits the remaining pieces to the walls by backtracking. The two quick maze solvers carve spanning trees, search for pairs of pivots and check the four resulting routes, panel collisions and edge connections. Search has a fixed budget and a known valid fallback seed. Route checks describe the idealized digital layout. They do not establish clearance for a person or certify physical builds.
 
 ## Development
 
@@ -43,6 +54,7 @@ npm run dev
 npm test
 npm run build
 npm run test:browser
+npm run test:optimizer
 ```
 
 The build produces a standalone HTML document with inline scripts, styles and fonts. The browser test uses Chrome at /usr/bin/google-chrome or the executable specified by CHROME. Set LIVE=1 to test the published site.

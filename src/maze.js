@@ -75,7 +75,7 @@ export function wall(a,b,c='Blue'){
   const u=b.clone().sub(a)
   return panel(u.length()>1.5?'rectangle':'square',c,a.clone().lerp(b,.5).addScaledVector(y,.5),basis(u.normalize(),y))
 }
-function roof(pick){
+export function squareRoof(pick){
   const c='Blue',r=[],side=pick([-1,1]),rear=pick([-1,1])
   const apex=v(side,1,rear)
   r.push(...hip(apex,c),panel('square',c,apex.clone().addScaledVector(y,Math.SQRT1_2),basis(x,z)))
@@ -115,7 +115,7 @@ function assemble(plan,start,end,pick){
     return {index,at:point(at),positions}
   })
   const roofIndex=parts.length
-  parts.push(...roof(pick))
+  parts.push(...squareRoof(pick))
   const outside=center(end)
   if(outside.z===-1.5)outside.z=-2.3
   else outside.x=Math.sign(outside.x)*2.3

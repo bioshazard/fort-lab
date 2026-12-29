@@ -1,13 +1,14 @@
 {
   "name": "fort-lab",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Design a Superspace Family Bundle fort with magnetic edge snapping and a seeded layout solver.",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "build": "vite build",
     "dev": "vite",
     "test:browser": "node tests/browser.mjs",
-    "deploy:pages": "bash tools/publish-pages.sh"
+    "deploy:pages": "bash tools/publish-pages.sh",
+    "test:optimizer": "node tests/optimizer-browser.mjs"
   },
   "keywords": [],
   "author": "",

@@ -1,6 +1,9 @@
+import {settings,showReport} from './optimizer-ui.js'
+import {examples} from './examples.js'
+import {optimized,freeMap,presets} from './search.js'
 import {maze,mapFor} from "./maze.js"
 import {drawPlan} from "./plan.js"
-import {createIcons, Waypoints, Route, Pencil, Undo2, Redo2, CircleHelp, FolderOpen, ChevronDown, Shuffle,
+import {createIcons, Play, SlidersHorizontal, Waypoints, Route, Pencil, Undo2, Redo2, CircleHelp, FolderOpen, ChevronDown, Shuffle,
   PaintRoller, ScanLine, RotateCcw, RotateCw, Magnet, Move, Trash2, X, House, Scan, Plus, Minus,
   MousePointer2, Hand, DraftingCompass, Grid3x3, Maximize, Box, FilePlus2, Download, Link} from 'lucide'
 import {MOUSE} from 'three'
@@ -11,7 +14,7 @@ import {starter,solve} from './solver.js'
 
 const $=id=>document.getElementById(id)
 const click=(id,f)=>$(id).onclick=f
-createIcons({icons:{Waypoints,Route,Pencil,Undo2,Redo2,CircleHelp,FolderOpen,ChevronDown,Shuffle,PaintRoller,ScanLine,
+createIcons({icons:{Play,SlidersHorizontal,Waypoints,Route,Pencil,Undo2,Redo2,CircleHelp,FolderOpen,ChevronDown,Shuffle,PaintRoller,ScanLine,
   RotateCcw,RotateCw,Magnet,Move,Trash2,X,House,Scan,Plus,Minus,MousePointer2,Hand,DraftingCompass,
   Grid3x3,Maximize,Box,FilePlus2,Download,Link}})
 const storage='fort-lab-v1',cabin=()=>({name:'The Hideout',parts:starter()})
@@ -26,7 +29,8 @@ function toast(message){
 function read(raw){
   const a=JSON.parse(raw)
   if(a?.mask!==undefined){
-    const decoded=maze(a.seed,a.mask,a.layout)
+    const decoded=a.layout==='free'?optimized(a.recipe,a.mask):maze(a.seed,a.mask,a.layout)
+    if(a.layout==='free'&&Array.isArray(a.weights)&&a.weights.length===5&&a.weights.every(n=>Number.isInteger(n)&&n>=0&&n<=10)&&a.weights.some(Boolean))decoded.weights=a.weights
     if(typeof a.name==='string'&&a.name.length<=42)decoded.name=a.name
     return decoded
   }
@@ -37,17 +41,9 @@ try{
   const saved=localStorage.getItem(storage)
   if(saved)design=read(saved)
 }catch{toast('Could not load this device’s saved design')}
-if(location.hash==='#maze'){
-  historyBack.push(snapshot())
-  design=maze(crypto.getRandomValues(new Uint32Array(1))[0])
-  history.replaceState(null,'',location.pathname)
-}
-if(location.hash.startsWith('#fort=')){
-  try{
-    const incoming=read(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(6)),c=>c.charCodeAt(0))))
-    historyBack.push(snapshot());design=incoming
-    history.replaceState(null,'',location.pathname)
-  }catch{toast('Invalid design link')}
+function example(key){
+  const {name,recipe,preset}=examples[key]
+  return {...optimized(recipe,key==='longway'?1:0),name,weights:presets[preset]}
 }
 
 for(const k of keys){
@@ -74,6 +70,32 @@ for(const [name,c] of Object.entries(colors)){
   $('swatches').append(b)
 }
 const view=stage($('stage'))
+const search=settings({
+  getDesign:()=>design,
+  onPreview:(candidate,fit)=>{
+    const map=freeMap(candidate)
+    showGates(map,candidate)
+    view.preview(null);view.mark([]);view.hinge(null)
+    view.displayMaze(map,true,false)
+    view.renderParts(candidate.parts.slice(0,map.roofIndex))
+    if(fit)view.home()
+    $('hint').textContent='Best so far · '+map.meters.toFixed(1)+' m on this route'
+  },
+  onFinish:chosen=>{
+    if(chosen){covered=false;showPath=true;commit(chosen,-1,0,true)}
+    else{refresh();view.home()}
+  }
+})
+function showGates(map,current){
+  const n=map.gates.length
+  $('switches').classList.toggle('many',n>2)
+  $('switches').style.setProperty('--n',n)
+  for(const [j,key] of [...'ABCD'].entries()){
+    $('flip'+key).hidden=j>=n
+    $('flip'+key).setAttribute('aria-pressed',!!(current.mask>>j&1))
+    $('pins').children[j+2].hidden=j>=n
+  }
+}
 function clear(){
   selected=moving=-1;tool=null;hinge=turn=0
 }
@@ -95,7 +117,7 @@ function undo(from,to){
   to.push(snapshot())
   clear()
   const previous=from.pop()
-  const refit=previous.design.name!==design.name||previous.design.parts.length===0||!design.parts.length
+  const refit=previous.design.layout!==design.layout||previous.design.recipe!==design.recipe||previous.design.name!==design.name||previous.design.parts.length===0||!design.parts.length
   ;({design,selected,hinge,trim}=previous)
   refresh()
   if(refit)view.home()
@@ -129,7 +151,7 @@ function refresh(){
   const {parts,name}=design
   const report=inspect(parts)
   const wasMaze=!!tunnel
-  tunnel=mapFor(design)
+  tunnel=design.recipe?freeMap(design):mapFor(design)
   if(tunnel&&!wasMaze){covered=design.layout==="hex";showPath=true}
   $('library').hidden=!!tunnel
   $('tunnel').hidden=!tunnel
@@ -142,8 +164,11 @@ function refresh(){
     for(const layout of ['hex','square'])$(layout).setAttribute('aria-pressed',design.layout===layout)
     $('roof').querySelector('span').textContent=covered?'Lift roof':'Lower roof'
     $('route').querySelector('span').textContent=showPath?'Hide path':'Show path'
-    $('flipA').setAttribute('aria-pressed',!!(design.mask&1))
-    $('flipB').setAttribute('aria-pressed',!!(design.mask&2))
+    showGates(tunnel,design)
+    $('analysis').hidden=!design.recipe
+    $('flipHint').hidden=!!design.recipe
+    if(design.recipe)$('analysis').textContent=(1<<tunnel.gates.length)+' routes · Results'
+    $('random').title=design.recipe?'Search for a new maze':'Generate another tunnel maze'
   }
   const issues=report.groups.length>1||report.airborne.length>0
   $('audit').classList.toggle('warning',issues)
@@ -184,7 +209,7 @@ function refresh(){
   }
   $('hint').innerHTML=tool?(shown.length?'Tap a + to connect <b>·</b> T changes edge <b>·</b> Esc cancels':'Tap the grid to place your first panel'):
     a?'Orange line is the hinge <b>·</b> T changes edge <b>·</b> R / F fold':'Drag to orbit <b>·</b> Scroll to zoom <b>·</b> Select a panel to edit'
-  if(tunnel)$('hint').textContent=covered?'Lift the roof to flip the square gates':'Flip A or B to reroute  ·  Lower the roof for the next run'
+  if(tunnel)$('hint').textContent=covered?'Lift the roof to flip the square gates':'Flip a gate to reroute  ·  Lower the roof for the next run'
   view.displayMaze(tunnel,showPath,covered)
   view.preview(null);view.renderParts(shown,selected)
   view.hinge(a&&geometry(a).edges[hinge])
@@ -262,11 +287,17 @@ function generate(generator){
   setPan(false)
   commit(generator(crypto.getRandomValues(new Uint32Array(1))[0]),-1,0,true)
 }
+function setGates(mask){
+  commit({...optimized(design.recipe,mask),name:design.name,weights:design.weights})
+}
+click('analysis',()=>showReport(design,mask=>{covered=false;setGates(mask)}))
 function flip(i){
-  if(!tunnel)return
+  if(search.busy()){search.flip(i);return}
+  if(!tunnel||!tunnel.gates[i])return
   const old=design.parts[tunnel.gates[i].index]
   if(covered)covered=false
-  commit({...maze(design.seed,design.mask^(1<<i),design.layout),name:design.name})
+  if(design.recipe)setGates(design.mask^(1<<i))
+  else commit({...maze(design.seed,design.mask^(1<<i),design.layout),name:design.name})
   view.animateGate(i,old)
 }
 click('maze',()=>generate(tunnel?solve:maze))
@@ -276,8 +307,19 @@ function newMaze(layout){
 }
 click('hex',()=>{if(design.layout!=='hex')newMaze('hex')})
 click('square',()=>{if(design.layout!=='square')newMaze('square')})
-click('random',()=>tunnel?newMaze(design.layout):generate(solve))
-click('flipA',()=>flip(0));click('flipB',()=>flip(1))
+click('random',()=>design.recipe?search.start(false):tunnel?newMaze(design.layout):generate(solve))
+for(const [i,key] of [...'ABCD'].entries()){
+  if(i>=2){
+    const button=$('flipA').cloneNode(true)
+    button.id='flip'+key;button.title='Flip gate '+key;button.className=key.toLowerCase()
+    button.lastChild.textContent='Flip '+key
+    $('switches').append(button)
+    const pin=document.createElement('button')
+    pin.className='gate '+key.toLowerCase();pin.title='Flip gate '+key;pin.textContent=key
+    $('pins').append(pin)
+  }
+  click('flip'+key,()=>flip(i))
+}
 document.querySelectorAll('#pins .gate').forEach((b,i)=>b.onclick=()=>flip(i))
 click('roof',()=>{
   covered=!covered
@@ -291,6 +333,7 @@ click('help',()=>$('guide').showModal())
 click('file',()=>$('menu').hidden=!$('menu').hidden)
 document.addEventListener('click',e=>{if(!e.target.closest('#file'))$('menu').hidden=true})
 click('new',()=>commit({name:'Untitled fort',parts:[]},-1,0,true))
+for(const key of Object.keys(examples))click(key,()=>{covered=false;showPath=true;commit(example(key),-1,0,true)})
 click('restore',()=>commit(cabin(),-1,0,true))
 click('rename',()=>{$('input').value=design.name;$('edit').showModal();$('input').select()})
 click('title',()=>$('rename').click())
@@ -309,7 +352,7 @@ $('upload').onchange=async e=>{
   e.target.value=''
 }
 click('share',async()=>{
-  const share=tunnel?{name:design.name,seed:design.seed,mask:design.mask,layout:design.layout}:design
+  const share=design.recipe?{...design,parts:undefined}:tunnel?{name:design.name,seed:design.seed,mask:design.mask,layout:design.layout}:design
   const payload=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(share))))
   const url=(location.protocol==='file:'?'https://bios.dev/fort-lab/':location.href.split('#')[0])+'#fort='+payload
   try{await navigator.clipboard.writeText(url);toast('Design link copied')}catch{prompt('Copy this design link',url)}
@@ -320,6 +363,7 @@ canvas.addEventListener('pointerdown',e=>{
   else down=null
 })
 window.addEventListener('pointermove',e=>{
+  if(search.busy())return
   if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){
     if(!drag.started){drag.started=true;choose(drag.k)}
     aim(e);return
@@ -333,6 +377,7 @@ window.addEventListener('pointermove',e=>{
 })
 window.addEventListener('pointerup',e=>{
   const was=down;down=null
+  if(search.busy())return
   if(drag){
     const active=drag.started;drag=null
     if(active&&document.elementFromPoint(e.clientX,e.clientY)===canvas)place(e)
@@ -347,14 +392,39 @@ canvas.addEventListener('pointerleave',()=>{view.highlight(-1);if(tool&&!drag){p
 document.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]')||e.target.tagName==='SELECT'&&e.key!=='Escape')return
   const key=e.key.toLowerCase()
+  if(search.busy()){
+    if(key==='escape')search.cancel()
+    else if(!e.ctrlKey&&!e.metaKey&&'abcd'.includes(key))search.flip('abcd'.indexOf(key))
+    return
+  }
   if(e.ctrlKey||e.metaKey){
     if(key==='z'||key==='y'){e.preventDefault();$(key==='y'||e.shiftKey?'redo':'undo').click()}
     return
   }
-  if(tunnel&&(key==='a'||key==='b')){flip(key==='a'?0:1);return}
+  if(tunnel&&'abcd'.includes(key)){flip('abcd'.indexOf(key));return}
   const id={r:'forward',f:'back',t:'hinge',m:'move',c:'closeJoint',delete:'delete',backspace:'delete',
     escape:'cancel',' ':'fit','?':'help','+':'plus','-':'minus'}[key]
   if(id){e.preventDefault();$(id).click();$('menu').hidden=true}
 })
 $('step').onchange=()=>$('step').blur()
 refresh();view.home()
+
+function loadLink(){
+  const key=location.hash.slice(1)
+  if(!key)return
+  if(search.busy())search.cancel()
+  for(const d of document.querySelectorAll('dialog[open]'))d.close()
+  try{
+    if(key==='optimize')search.open()
+    else if(key==='maze')newMaze('hex')
+    else if(Object.hasOwn(examples,key))$(key).click()
+    else if(key.startsWith('fort=')){
+      const incoming=read(new TextDecoder().decode(Uint8Array.from(atob(key.slice(5)),c=>c.charCodeAt(0))))
+      covered=incoming.layout==='hex'
+      commit(incoming,-1,0,true)
+    }else return
+    history.replaceState(null,'',location.pathname+location.search)
+  }catch{toast('Invalid design link')}
+}
+window.addEventListener('hashchange',loadLink)
+loadLink()
